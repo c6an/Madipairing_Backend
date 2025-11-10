@@ -1,0 +1,65 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:15
+    container_name: medipairing_db
+    environment:
+      POSTGRES_DB: medipairing
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d medipairing"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: medipairing_migrate
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_SECRET: "change-me-in-dotenv"
+      DATABASE_URL: "postgresql+psycopg://postgres:postgres@db:5432/medipairing"
+    volumes:
+      - ./:/app
+    command: ["python", "scripts/ensure_db_and_migrate.py"]
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: medipairing_app
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      # App secret for JWT (dev value)
+      APP_SECRET: "change-me-in-dotenv"
+      # SQLAlchemy URL uses psycopg v3 driver
+      DATABASE_URL: "postgresql+psycopg://postgres:postgres@db:5432/medipairing"
+      # Optional external API keys (uncomment and fill for dev as needed)
+      # DATA_GO_SERVICE_KEY_DEC: "..."
+      # DUR_ITEM_SERVICE_KEY: "..."
+      # LOG_LEVEL: "debug"
+    ports:
+      - "8000:8000"
+    volumes:
+      # Mount source for hot-reload in dev
+      - ./:/app
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    restart: unless-stopped
+
+volumes:
+  db_data:

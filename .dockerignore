@@ -1,0 +1,26 @@
+.git
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+
+venv/
+.venv/
+
+# Do not bake secrets or local env
+.env
+
+# Large/local data artifacts
+*.csv
+OpenData_*.csv
+drb_easy_cache.jsonl
+
+# OS/editor junk
+.DS_Store
+Thumbs.db
+
+# Bytecode caches in subfolders
+**/__pycache__/
+

@@ -1,0 +1,8 @@
+"""
+Route proxy for interactions endpoints.
+Temporary thin wrapper to keep original implementation in top-level interactions.py
+while allowing imports from routes.interactions for better organization.
+"""
+
+from interactions import router  # re-export router
+

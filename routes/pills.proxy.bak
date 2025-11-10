@@ -1,0 +1,8 @@
+"""
+Route proxy for pills endpoints.
+Temporary thin wrapper to keep original implementation in top-level pills.py
+while allowing imports from routes.pills for better organization.
+"""
+
+from pills import router  # re-export router
+
