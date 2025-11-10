@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_DB: medipairing
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
       - "5432:5432"
     volumes:
@@ -26,12 +26,27 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    env_file:
+      - ./.env
     environment:
-      APP_SECRET: "change-me-in-dotenv"
-      DATABASE_URL: "postgresql+psycopg://postgres:postgres@db:5432/medipairing"
-    volumes:
-      - ./:/app
+      DATABASE_URL: "postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@db:5432/medipairing"
     command: ["python", "scripts/ensure_db_and_migrate.py"]
+    restart: "no"
+
+  # Optional one-shot initializer to ingest ingredients/interactions caches
+  init:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: medipairing_init
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    env_file:
+      - ./.env
+    environment:
+      DATABASE_URL: "postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@db:5432/medipairing"
+    command: ["bash", "scripts/init_db.sh", "--skip-enrich"]
     restart: "no"
 
   app:
@@ -44,22 +59,18 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+      init:
+        condition: service_completed_successfully
+    env_file:
+      - ./.env
     environment:
-      # App secret for JWT (dev value)
-      APP_SECRET: "change-me-in-dotenv"
-      # SQLAlchemy URL uses psycopg v3 driver
-      DATABASE_URL: "postgresql+psycopg://postgres:postgres@db:5432/medipairing"
-      # Optional external API keys (uncomment and fill for dev as needed)
-      # DATA_GO_SERVICE_KEY_DEC: "..."
-      # DUR_ITEM_SERVICE_KEY: "..."
-      # LOG_LEVEL: "debug"
+      DATABASE_URL: "postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@db:5432/medipairing"
+      ENABLE_DOCS: "false"
     ports:
       - "8000:8000"
-    volumes:
-      # Mount source for hot-reload in dev
-      - ./:/app
-    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
     restart: unless-stopped
 
 volumes:
   db_data:
+
